@@ -11,7 +11,7 @@ Every deck is one file, inline CSS/JS, zero runtime dependencies, and a self-sca
 ## Install
 
 ```bash
-npx skills add madsnylund/nextgen-slides
+npx skills add MadsNyl/nextgen-slides
 ```
 
 That drops the skill into `.claude/skills/` (add `-g` for `~/.claude/skills/`, so it's available in every project). Then just ask your agent:

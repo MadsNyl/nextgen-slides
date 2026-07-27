@@ -2,7 +2,7 @@
 
 A gallery of **ten fully-formed demo decks**, each committing hard to a single
 visual and thematic direction. They exist to show the range of what an
-`html-slides` deck can look like — pick one as a starting point, or mine them for
+`nextgen-slides` deck can look like — pick one as a starting point, or mine them for
 palettes, type pairings, and layout ideas.
 
 Every template obeys the same non-negotiable [deck contract](../SKILL.md#the-deck-contract-non-negotiable):

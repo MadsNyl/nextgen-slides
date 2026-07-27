@@ -27,7 +27,7 @@ The skill ships a dependency-free **visualizer**: a local browser tool that serv
 ![The nextgen-slides live editor](docs/screenshots/editor.png)
 
 ```bash
-node .claude/skills/html-slides/visualizer/bin/slides-viz.js launch deck.html
+node .claude/skills/nextgen-slides/visualizer/bin/slides-viz.js launch deck.html
 ```
 
 ---
@@ -116,7 +116,7 @@ nextgen-slides/
 ├─ README.md
 ├─ docs/screenshots/            # gallery + editor images
 └─ skills/
-   └─ html-slides/
+   └─ nextgen-slides/
       ├─ SKILL.md               # the skill definition the agent reads
       ├─ references/            # 10 templates + starters + style/animation guides
       │  ├─ README.md
@@ -131,7 +131,7 @@ nextgen-slides/
 You don't have to go through the agent — the templates are standalone:
 
 ```bash
-cp skills/html-slides/references/swiss-grid.html deck.html
+cp skills/nextgen-slides/references/swiss-grid.html deck.html
 # edit deck.html, keeping the .slide structure + script block
 open deck.html          # ← / → or space to navigate
 ```

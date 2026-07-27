@@ -1,5 +1,5 @@
 ---
-name: html-slides
+name: nextgen-slides
 description: >-
   Create polished, self-contained HTML slide decks AND iterate on them live in a
   browser visualizer with a side panel. Use when the user wants to build a
@@ -9,7 +9,7 @@ description: >-
   "open the slides so I can review them", "let me edit the slides visually".
 ---
 
-# html-slides
+# nextgen-slides
 
 Build a single self-contained HTML deck, then open it in the **visualizer** — a
 local browser tool with a side panel where the user targets an element, types a

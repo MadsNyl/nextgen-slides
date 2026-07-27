@@ -1,0 +1,10 @@
+# dependencies (the visualizer is dependency-free; this is just a guard)
+node_modules/
+
+# os / editor cruft
+.DS_Store
+*.log
+
+# local scratch decks
+/deck.html
+/*.local.html

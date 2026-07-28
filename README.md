@@ -22,13 +22,23 @@ That drops the skill into `.claude/skills/` (add `-g` for `~/.claude/skills/`, s
 
 ## The live editor
 
-The skill ships a dependency-free **visualizer**: a local browser tool that serves your deck next to a side panel. Double-click any text to edit it in place, single-click an element to leave a comment for the agent, and watch the deck live-reload as edits land.
+The skill ships a dependency-free **visualizer**: a local browser tool that serves your deck next to a side panel. Double-click any text to edit it in place, single-click an element to leave a comment for the agent, and batch your requests in the panel — each one tracks live from **Queued → Working → Done ✓** as the agent applies it, while the deck live-reloads as edits land.
 
 ![The nextgen-slides live editor](docs/screenshots/editor.png)
 
 ```bash
 node .claude/skills/nextgen-slides/visualizer/bin/slides-viz.js launch deck.html
 ```
+
+---
+
+## …and HTML videos
+
+The same skill also builds **videos** — self-contained motion-graphics as a single HTML file, driven by a deterministic timeline engine (one master clock over the Web Animations API), so they render live in the browser with no export step. Open one in the editor and the panel automatically switches to a **video UI**: a transport bar with play/pause, a frame-accurate **scrubber**, **speed** control, and a replay button. Comments capture the exact **timecode**, so you can tell the agent _"tighten this at 0:13."_
+
+![The nextgen-slides video editor](docs/screenshots/video-editor.png)
+
+Two video references ship with the skill — a motion-graphics explainer and a stat-driven hype reel — built the same self-scaling 1920×1080 way as the decks. The editor detects the deck type automatically: a deck exposing `window.videoDirector` opens the video editor; everything else opens the slides editor.
 
 ---
 
@@ -105,9 +115,10 @@ The skill drives a **content-first, style-later** workflow in gated stages:
 1. **Interview** — a short round of questions: purpose, audience, angle, length.
 2. **Outline** — the agent scaffolds a plain white content canvas and opens it in the editor; you refine the words together, live.
 3. **Reference slide** — once the content is settled, the agent styles *one* slide and iterates on it until you confirm the look.
-4. **Propagate** — the locked style rolls across every slide. Keep polling to tweak it live.
+4. **Propagate** — the locked style rolls across every slide.
+5. **Iterate** — propagate isn't the finish line. The agent stays in the live loop, refining the deck with you until you hit **Continue** to close the editor.
 
-The visualizer, the outline canvas, and the finished deck all share the same contract (`.slide` / `.active` / `window.goToSlide` / a computed `#counter`), so live editing works identically at every stage.
+The visualizer, the outline canvas, and the finished deck all share the same contract (`.slide` / `.active` / `window.goToSlide` / a computed `#counter`), so live editing works identically at every stage. Videos follow the parallel `window.videoDirector` timeline contract.
 
 ## Repository layout
 
@@ -118,12 +129,14 @@ nextgen-slides/
 └─ skills/
    └─ nextgen-slides/
       ├─ SKILL.md               # the skill definition the agent reads
-      ├─ references/            # 10 templates + starters + style/animation guides
-      │  ├─ README.md
-      │  ├─ editorial-serif.html · bold-signal.html · warm-paper.html · …
+      ├─ references/            # 10 deck templates + 2 video templates + starters + guides
+      │  ├─ editorial-serif.html · bold-signal.html · warm-paper.html · …   (decks)
+      │  ├─ motion-explainer.html · bold-signal-video.html                  (videos)
       │  ├─ deck-template.html · outline-template.html
       │  ├─ stage.css · style-presets.md · animation-patterns.md
-      └─ visualizer/            # the dependency-free live editor CLI
+      └─ visualizer/            # dependency-free live editor (slides + video)
+         ├─ server.js · sdk.js · bin/slides-viz.js
+         └─ ui/                 # shared editor-core.js + editor.css, two shells
 ```
 
 ## Using a template directly

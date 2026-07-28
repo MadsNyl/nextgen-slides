@@ -1,12 +1,14 @@
 ---
 name: nextgen-slides
 description: >-
-  Create polished, self-contained HTML slide decks AND iterate on them live in a
-  browser visualizer with a side panel. Use when the user wants to build a
-  presentation, slide deck, or talk as HTML, or wants to open a deck in a preview
-  where they can point at elements, type change requests to the agent, and edit the
-  HTML directly. Triggers: "make slides", "build a deck", "HTML presentation",
-  "open the slides so I can review them", "let me edit the slides visually".
+  Create polished, self-contained HTML slide decks OR motion-graphics videos, and
+  iterate on them live in a browser visualizer with a side panel. Use when the user
+  wants to build a presentation, slide deck, or talk as HTML, wants an animated
+  HTML "video" (kinetic typography / explainer / promo), or wants to open one in a
+  preview where they can point at elements, type change requests to the agent, and
+  edit the HTML directly. Triggers: "make slides", "build a deck", "HTML
+  presentation", "make an HTML video", "animated explainer", "open the slides so I
+  can review them", "let me edit the slides visually".
 ---
 
 # nextgen-slides
@@ -22,10 +24,14 @@ task, and the agent picks it up and edits the deck live.
 - `references/deck-template.html` — a working styled starter deck.
 - `references/style-presets.md` — committed visual styles to draw from.
 - `references/animation-patterns.md` — motion guidance.
+- `references/motion-explainer.html` — a **video** reference (motion-graphics
+  explainer) built on the timeline engine; `references/bold-signal-video.html` —
+  a stat-driven hype-reel reference. See **Building videos** below.
 - `visualizer/bin/slides-viz.js` — the CLI that runs the live editor + feedback loop.
 
 Read `outline-template.html` before the outline phase; read `stage.css` +
-`style-presets.md` before applying a style.
+`style-presets.md` before applying a style. For a video, read
+`references/motion-explainer.html` first — it *is* the engine + authoring model.
 
 ---
 
@@ -160,11 +166,11 @@ usually the longest phase:
   wait passively.
 
 Do **not** announce the deck as "finished" or stop polling on your own. Keep
-iterating until the user ends it via **Done & Close** (your poll returns
+iterating until the user ends it via **Continue** (your poll returns
 `SESSION ENDED by user`) or says they're done. Only then move on.
 
 ### End the session
-The user can end a stage themselves with the editor's **Done & Close** button
+The user can end a stage themselves with the editor's green **Continue** button
 (top bar, beside Help/Preview) — it confirms, hands over anything still queued,
 then stops the server. Your next `poll` returns `SESSION ENDED by user`; stop
 polling when you see it. You can also end it from the CLI:
@@ -181,9 +187,56 @@ the whole time the editor is open.
 
 ---
 
+## Building videos (instead of slides)
+
+The same skill builds **HTML videos** — self-contained motion-graphics as one
+`.html` file. The editor is the same tool: launch/poll/end are identical, and the
+panel **auto-switches to a video UI** (play/pause, a frame-accurate scrubber,
+speed control, a Replay button) whenever the deck exposes `window.videoDirector`.
+Comments the user leaves capture the current **timecode**, which `poll` prints as
+`at: 0:13`.
+
+**Start from `references/motion-explainer.html`.** It embeds the whole timeline
+engine and demonstrates the authoring model — copy it and rewrite the scenes.
+Read it before building a video.
+
+### The video contract
+Same self-scaling 1920×1080 stage as decks, but time-driven instead of slide-driven:
+- Each scene is a **`.scene`** element with **`data-dur`** (ms). Scenes lay out
+  **sequentially** on one timeline (a `data-start` overrides). The video plays
+  through **once and holds the last frame** — it does **not** loop.
+- Expose **`window.videoDirector`**: `duration()`, `currentTime()`, `seek(ms)`,
+  `play()`, `pause()`, `toggle()`, `setRate(r)`, `onTick(cb)`. The editor's
+  transport binds to this. **No `#counter`/`#timecode` element in the deck** — the
+  editor shows the timecode; a video must be seamless (no baked-in timers).
+- One **master `requestAnimationFrame` clock** drives everything as a pure
+  function of time (via the Web Animations API), so **seek / reverse / speed are
+  frame-accurate**. Never use bare CSS `@keyframes` for content motion — they
+  can't be scrubbed.
+
+### Authoring model (all inline, driven by the engine)
+- **`data-anim="<preset>"`** + `data-at` (ms into the scene) + `data-dur`. Presets:
+  `fade`, `rise`, `rise-lg`, `fall`, `zoom`, `pop`, `wipe`, `wipe-up`, `grow-x`,
+  `grow-y`, `blur-in`, and **`draw`** (SVG stroke line-draw — put a `<path>`/`<line>`
+  in an inline `<svg class="layer">`; bake arrowheads into the *same* path so they
+  draw on naturally).
+- **`data-count-to`** (+ `data-count-dur`, `data-count-dec`, `data-count-suffix`)
+  interpolates a number over time.
+- **`data-cue`** + `data-from`/`data-to` (scene-local ms) shows an element only
+  during a window — use it to sequence things in *and* out (e.g. a label that
+  appears then leaves, or swapping one element for another).
+
+Keep motion purposeful and the pacing punchy (a short promo is ~15–25s). Iterate
+live exactly like a deck: launch, **poll immediately**, apply, re-poll — and stay
+in the loop until the user hits **Continue**.
+
+---
+
 ## Notes
 - The visualizer serves the deck at `http://127.0.0.1:<port>/` and watches the
   file — any change (agent edit or an in-place text edit) live-reloads the browser.
+- The editor picks the UI from the deck: `window.videoDirector` → video editor;
+  otherwise the slides editor. Shared logic lives in `visualizer/ui/editor-core.js`.
 - `launch` reuses a running session for the same deck instead of starting a second.
 - The user and the agent edit the *same* `deck.html`; always re-read it before
   editing so you don't clobber a manual change.

@@ -35,6 +35,12 @@ window.initEditor = function initEditor(adapter) {
 
   const tfmt = (ms) => { const s = Math.max(0, Math.round((ms || 0) / 1000)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 
+  // Small surface handed to the mode adapter. Defined UP HERE (not at the end)
+  // because the deck iframe may already be loaded, so bindDeck() — which calls
+  // adapter.onBind(core) — can fire before initEditor finishes. closePopup /
+  // renderHistory are hoisted function declarations, so this reference is safe.
+  const core = { $, deck, stage, getDoc: () => doc, closePopup, renderHistory, tfmt };
+
   function selectorFor(el) {
     if (!el || el === doc.body) return 'body';
     if (el.id) return '#' + CSS.escape(el.id);
@@ -315,8 +321,7 @@ window.initEditor = function initEditor(adapter) {
   });
   es.addEventListener('end', () => { document.body.innerHTML = '<div class="empty" style="margin-top:20vh">Session ended.</div>'; });
 
-  // ---- expose a small surface to the adapter + kick things off -------------
-  const core = { $, deck, stage, getDoc: () => doc, closePopup, renderHistory, tfmt };
+  // ---- kick things off -----------------------------------------------------
   if (adapter.initControls) adapter.initControls(core);
   renderHistory();
   setInterval(renderHistory, 4000);

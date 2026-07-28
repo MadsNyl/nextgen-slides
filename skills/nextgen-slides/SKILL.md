@@ -60,14 +60,18 @@ Use `references/stage.css` for the base rules and the recommended type scale.
 
 ## Workflow — content first, style later
 
-Three gated stages, in order:
+Four stages, in order:
 1. **Content** — nail the words on a plain white canvas (no style at all).
 2. **Reference slide** — once content is settled, style *one* slide, iterate on
    it live, and get explicit confirmation of the look.
 3. **Propagate** — only then roll that locked style across the whole deck.
+4. **Iterate** — propagate is **not** the finish line. Once the deck is styled,
+   stay in the live loop and refine it *with* the user — polish, fixes, content
+   tweaks — until they close the editor. This is where most of the work happens.
 
 Never jump ahead: no styling until content is settled, and no full-deck styling
-until the reference slide is confirmed.
+until the reference slide is confirmed. And don't treat propagate as "done" —
+the deck isn't finished, it's *ready to iterate on*.
 
 ### Phase 1 — Interview (before touching files)
 Understand what to make. In one turn ask: purpose (pitch / teach / conf /
@@ -140,7 +144,24 @@ With the reference slide confirmed, propagate that exact style to every remainin
 slide: lift its palette/fonts/base rules into global CSS, compose each slide's
 content to match, and strip all outline scaffolding (`.modebar`, `.slidelabel`,
 `.hint`). Keep every bit of the user's content and the `#counter`. Saving
-live-reloads the finished deck — then keep polling to tweak it live.
+live-reloads the styled deck — but this is **not** the finish line. Go straight
+to Phase 7.
+
+### Phase 7 — Iterate live (the real work)
+Propagating the style is where iteration *starts*, not where the deck is done.
+**Stay in the poll loop** and refine the full deck with the user — this is
+usually the longest phase:
+- Fix anything the propagation didn't nail: overflow, spacing, alignment,
+  awkward line breaks, weak slides.
+- Apply their comments and inline edits as they arrive (they carry a
+  **Queued → Working → Done ✓** badge in the panel), re-reading `deck.html`
+  before each edit and re-polling immediately after.
+- Proactively suggest polish — motion, hierarchy, tightening copy — don't just
+  wait passively.
+
+Do **not** announce the deck as "finished" or stop polling on your own. Keep
+iterating until the user ends it via **Done & Close** (your poll returns
+`SESSION ENDED by user`) or says they're done. Only then move on.
 
 ### End the session
 The user can end a stage themselves with the editor's **Done & Close** button

@@ -123,13 +123,27 @@ const server = http.createServer(async (req, res) => {
     }
 
     // --- static assets of the visualizer itself -----------------------------
+    // The editor shell depends on the deck TYPE: a deck that exposes
+    // window.videoDirector is a "video" → the video editor; otherwise the
+    // slides editor. Both shells share ui/editor-core.js + ui/editor.css.
     if (p === '/' || p === '/index.html') {
-      const html = await fsp.readFile(path.join(HERE, 'chrome.html'), 'utf8');
+      const deckSrc = await fsp.readFile(DECK_PATH, 'utf8');
+      const shell = /videoDirector/.test(deckSrc) ? 'chrome-video.html' : 'chrome-slides.html';
+      const html = await fsp.readFile(path.join(HERE, 'ui', shell), 'utf8');
       return send(res, 200, html, { 'Content-Type': 'text/html; charset=utf-8' });
     }
     if (p === '/__viz/sdk.js') {
       const js = await fsp.readFile(path.join(HERE, 'sdk.js'), 'utf8');
       return send(res, 200, js, { 'Content-Type': 'text/javascript; charset=utf-8' });
+    }
+    // shared editor UI assets (css / core js / either shell if requested directly)
+    if (p.startsWith('/__viz/ui/')) {
+      const name = p.slice('/__viz/ui/'.length);
+      if (!/^[a-z0-9._-]+$/i.test(name)) return json(res, 400, { error: 'bad asset name' });
+      const TYPES = { '.css': 'text/css', '.js': 'text/javascript', '.html': 'text/html' };
+      const ext = path.extname(name).toLowerCase();
+      const body = await fsp.readFile(path.join(HERE, 'ui', name), 'utf8');
+      return send(res, 200, body, { 'Content-Type': (TYPES[ext] || 'text/plain') + '; charset=utf-8' });
     }
 
     // --- the deck, with sdk injected, in the iframe -------------------------
@@ -172,6 +186,7 @@ const server = http.createServer(async (req, res) => {
         slide: item.slide ?? null,          // 1-based slide number
         selector: item.selector ?? null,    // CSS selector of clicked element
         snippet: item.snippet ?? null,      // small outerHTML excerpt
+        time: item.time ?? null,            // video timecode (e.g. "0:06"), null for slides
         ts: sentLog.length + 1,             // monotonic id (no Date in sandbox-safe path)
         status: 'queued',                   // queued → working → done
       };

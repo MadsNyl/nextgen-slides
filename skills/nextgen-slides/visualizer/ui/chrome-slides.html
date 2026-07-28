@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>slides-viz · slides editor</title>
+<link rel="stylesheet" href="/__viz/ui/editor.css" />
+<style>
+  /* slides-only: the slide counter in the nav */
+  #slidenum { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 54px; text-align: center; font-size: 13px; }
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <div class="nav">
+      <button id="prev" title="Previous slide">‹</button>
+      <span id="slidenum">– / –</span>
+      <button id="next" title="Next slide">›</button>
+    </div>
+    <div class="hint"></div>
+    <button id="help" title="How the editor works">Help</button>
+    <button id="preview" title="Open the deck in a clean new tab">Preview</button>
+    <button id="done" title="Finish this stage and continue">Continue</button>
+  </div>
+
+  <div id="modal">
+    <div class="card">
+      <div class="head"><span>How the slides editor works</span><span class="spacer"></span><button id="modal-close">✕</button></div>
+      <div class="body">
+        <div class="row2"><div class="ic">✎</div><div><b>Edit text in place</b><span>Double-click any text on a slide, type, then press Enter (Esc to cancel). Changes save straight to the file.</span></div></div>
+        <div class="row2"><div class="ic">💬</div><div><b>Comment for the agent</b><span>Single-click any element to attach a comment to it. Comments collect in the panel — hit <b>Send</b> to hand the batch to the agent, which edits the deck live.</span></div></div>
+        <div class="row2"><div class="ic">‹›</div><div><b>Navigate</b><span>Use ‹ / › in the top bar, or the arrow keys, to move between slides. The counter shows your place.</span></div></div>
+        <div class="row2"><div class="ic">◈</div><div><b>Preview</b><span>Opens the deck in a clean new tab at the exact size it'll be presented — no editor chrome.</span></div></div>
+        <div class="row2"><div class="ic">✓</div><div><b>Track your requests</b><span>Each sent request shows a badge: <b>Queued</b> → <b>Working</b> (spinner) → <b>Done</b> (✓). The bar below shows when the agent is <b>Listening</b> (green) or <b>Working</b> (amber spinner).</span></div></div>
+        <div class="row2"><div class="ic">⏻</div><div><b>Continue</b><span>When a stage is finished, hit Continue — the agent hands over anything queued, stops listening, and moves on to the next step. Re-open the editor anytime to keep going.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm">
+    <div class="card">
+      <div class="head">Close the editor?</div>
+      <div class="body">
+        <p>This finishes the current stage and tells the agent to stop listening for changes. Anything still in the queue will be handed over first. You can re-open the editor anytime to keep working.</p>
+        <div class="actions">
+          <button id="confirm-cancel">Cancel</button>
+          <button id="confirm-ok">Close editor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <iframe id="deck" src="/__viz/deck"></iframe>
+    <div id="savetoast">saved ✓</div>
+    <div id="popup">
+      <div class="sel" id="popup-sel"></div>
+      <textarea id="popup-text" placeholder="Comment on this element…"></textarea>
+      <div class="row">
+        <button class="btn sm" id="popup-add">Add to queue</button>
+        <button class="btn sm" id="popup-cancel" style="background:transparent;border:1px solid var(--border);color:var(--text)">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="panelhead"><span class="txt">Changes</span><span class="sub">sent to the agent</span></div>
+    <div id="history"><div class="empty"><b>Double-click</b> any text on the slide to edit it in place.<br><br>Or <b>single-click</b> an element to comment on it — comments collect below, then <b>Send</b> the batch to the agent.</div></div>
+    <div id="agentbar"><span class="ring"></span><span class="txt">Connecting…</span></div>
+    <div id="queuewrap">
+      <div id="queuehead">
+        <b id="queuecount">0 queued</b>
+        <span class="spacer"></span>
+        <button class="btn sm" id="sendqueue">Send to agent ▸</button>
+      </div>
+      <div id="queuelist"></div>
+    </div>
+    <div id="composer">
+      <textarea id="msg" placeholder="…or type a general task for the current slide (⌘/Ctrl+Enter to queue)"></textarea>
+      <div class="row">
+        <span class="hint2">Attaches to slide <b id="msgslide">–</b>, added to the queue above</span>
+        <span class="spacer"></span>
+        <button class="btn" id="addmsg">Add</button>
+      </div>
+    </div>
+  </div>
+
+<script src="/__viz/ui/editor-core.js"></script>
+<script>
+/* ---- slides adapter: slide navigation + "comment attaches to slide N" ---- */
+(function () {
+  let curSlide = null;
+  const q = (s) => document.querySelector(s);
+
+  function slidesIn(doc) { return doc ? Array.from(doc.querySelectorAll('.slide')) : []; }
+  function activeIndex(doc) {
+    const all = slidesIn(doc);
+    const i = all.findIndex((s) => s.classList.contains('active') || s.classList.contains('visible'));
+    return i === -1 ? (all.length ? 1 : null) : i + 1;
+  }
+  function reportSlide(core) {
+    const doc = core.getDoc();
+    const all = slidesIn(doc);
+    curSlide = activeIndex(doc);
+    q('#slidenum').textContent = (curSlide ?? '–') + ' / ' + (all.length || '–');
+    const ms = q('#msgslide'); if (ms) ms.textContent = curSlide ?? '–';
+  }
+  function gotoSlide(core, n) {
+    const doc = core.getDoc(); if (!doc) return;
+    const all = slidesIn(doc);
+    const idx = Math.max(1, Math.min(n, all.length)) - 1;
+    const w = core.deck.contentWindow;
+    if (w && typeof w.goToSlide === 'function') w.goToSlide(idx);
+    else all.forEach((s, i) => { s.classList.toggle('active', i === idx); s.classList.toggle('visible', i === idx); });
+    reportSlide(core);
+  }
+
+  window.initEditor({
+    initControls(core) {
+      q('#prev').onclick = () => { gotoSlide(core, (curSlide || 1) - 1); core.closePopup(); };
+      q('#next').onclick = () => { gotoSlide(core, (curSlide || 1) + 1); core.closePopup(); };
+    },
+    onBind(core) { reportSlide(core); },
+    onDeckKeyup(core) { reportSlide(core); },
+    commentContext(core) { return { slide: activeIndex(core.getDoc()) }; },
+  });
+})();
+</script>
+</body>
+</html>

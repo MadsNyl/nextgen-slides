@@ -24,7 +24,7 @@ That drops the skill into `.claude/skills/` (add `-g` for `~/.claude/skills/`, s
 
 The skill ships a dependency-free **visualizer**: a local browser tool that serves your deck next to a side panel. Double-click any text to edit it in place, single-click an element to leave a comment for the agent, and batch your requests in the panel — each one tracks live from **Queued → Working → Done ✓** as the agent applies it, while the deck live-reloads as edits land.
 
-![The nextgen-slides live editor](docs/screenshots/editor.png)
+![The nextgen-slides slides editor](docs/screenshots/slides-editor.png)
 
 ```bash
 node .claude/skills/nextgen-slides/visualizer/bin/slides-viz.js launch deck.html

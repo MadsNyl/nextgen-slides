@@ -8,7 +8,7 @@
   :root {
     --bg: #0e0f13; --panel: #16181f; --panel-2: #1d2029; --border: #2a2e3a;
     --text: #e6e8ee; --muted: #9aa1b1; --accent: #4f8cff; --accent-2: #2f6ede;
-    --good: #35c07f; --warn: #e0a53b; --topbar-h: 52px;
+    --good: #35c07f; --warn: #e0a53b; --danger: #e05a5a; --topbar-h: 52px;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; }
@@ -41,6 +41,12 @@
   #topbar #help:hover { color: var(--text); background: var(--panel-2); }
   #topbar #preview { background: var(--accent); color: #fff; }
   #topbar #preview:hover { background: var(--accent-2); }
+  /* Done & Close: same pill shape, green (marks moving forward), sits beside Help/Preview */
+  #topbar #done {
+    font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 999px;
+    border: 1px solid var(--good); color: var(--good); background: transparent;
+    min-width: 96px; justify-content: center; }
+  #topbar #done:hover { color: #06210f; background: var(--good); }
 
   /* ---- help dialog ---- */
   #modal { position: fixed; inset: 0; z-index: 50; display: none; align-items: center; justify-content: center;
@@ -59,6 +65,22 @@
   #modal .row2 > div > b { display: block; margin-bottom: 1px; }  /* title only, not inline bolds */
   #modal .row2 span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
   #modal .row2 span b { color: var(--text); }
+
+  /* ---- confirm dialog (Done & Close) ---- */
+  #confirm { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
+  #confirm.show { display: flex; }
+  #confirm .card { width: min(420px, 92vw); background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; box-shadow: 0 24px 70px rgba(0,0,0,.5); overflow: hidden; }
+  #confirm .head { display: flex; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--border); font-weight: 700; }
+  #confirm .body { padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+  #confirm .body p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  #confirm .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  #confirm .actions button { border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+  #confirm #confirm-cancel { background: transparent; border: 1px solid var(--border); color: var(--text); }
+  #confirm #confirm-cancel:hover { background: var(--panel-2); }
+  #confirm #confirm-ok { background: var(--good); border: 1px solid var(--good); color: #06210f; }
+  #confirm #confirm-ok:hover { filter: brightness(1.08); }
 
   /* ---- deck stage (fixed frame scaled to fit; letterbox = neutral) ---- */
   #stage { grid-column: 1; grid-row: 2; position: relative; background: #0a0a0a; overflow: hidden; min-height: 0; }
@@ -85,18 +107,41 @@
   /* same height as the navbar so their bottom borders form one continuous line */
   #panelhead { height: var(--topbar-h); padding: 0 14px; border-bottom: 1px solid var(--border); color: var(--text);
     display: flex; align-items: center; gap: 8px; flex: none; }
-  #panelhead .dot { width: 9px; height: 9px; border-radius: 50%; background: #55607a; flex: none; }
   #panelhead .txt { font-weight: 700; }
-  #panelhead.listening .dot { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
-  #panelhead.working  .dot { background: var(--warn); animation: pulse .8s ease-in-out infinite; }
+  #panelhead .sub { color: var(--muted); font-size: 12px; font-weight: 400; }
   @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
 
   #history { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
   .msg { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-  .msg .meta, .qitem .meta { color: var(--muted); font-size: 12px; margin-bottom: 4px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .msg .meta, .qitem .meta { color: var(--muted); font-size: 12px; margin-bottom: 4px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
   .chip { background: #223; border: 1px solid var(--border); color: #bcd; border-radius: 999px; padding: 1px 8px; font-size: 11px; }
   .chip.sel { font-family: ui-monospace, Menlo, monospace; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .empty { color: var(--muted); text-align: center; margin-top: 40px; font-size: 13px; padding: 0 20px; }
+
+  /* per-item lifecycle badge on each sent message: queued → working → done */
+  .msg .meta .spacer { flex: 1; }
+  .st { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
+    border-radius: 999px; padding: 1px 8px 1px 6px; white-space: nowrap; }
+  .st .mk { width: 12px; height: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .st.queued { color: var(--muted); background: rgba(154,161,177,.12); }
+  .st.queued .mk { border: 1.5px solid var(--muted); border-radius: 50%; }
+  .st.working { color: var(--warn); background: rgba(224,165,59,.14); }
+  .st.working .mk { border: 1.5px solid rgba(224,165,59,.35); border-top-color: var(--warn);
+    border-radius: 50%; animation: spin .7s linear infinite; }
+  .st.done { color: var(--good); background: rgba(53,192,127,.14); }
+  .msg.done { border-color: rgba(53,192,127,.35); }
+
+  /* agent status bar — spinner + working text, below the sent items */
+  #agentbar { flex: none; display: flex; align-items: center; gap: 9px; padding: 9px 14px;
+    border-top: 1px solid var(--border); color: var(--muted); font-size: 12.5px; }
+  #agentbar .ring { width: 13px; height: 13px; border-radius: 50%; flex: none; background: #55607a; }
+  #agentbar.listening .ring { background: var(--good); animation: pulse 1.6s ease-in-out infinite; }
+  #agentbar.working .ring { background: transparent; border: 2px solid rgba(224,165,59,.3);
+    border-top-color: var(--warn); animation: spin .7s linear infinite; }
+  #agentbar.listening .txt { color: var(--good); }
+  #agentbar.working .txt { color: var(--warn); }
+  #agentbar .txt { font-weight: 600; }
 
   #queuewrap { border-top: 1px solid var(--border); max-height: 45%; overflow-y: auto; display: none; }
   #queuewrap.show { display: block; }
@@ -128,6 +173,7 @@
     <div class="hint"></div>
     <button id="help" title="How the editor works">Help</button>
     <button id="preview" title="Open the deck in a clean new tab">Preview</button>
+    <button id="done" title="Finish this stage and close the editor">Done &amp; Close</button>
   </div>
 
   <div id="modal">
@@ -138,7 +184,21 @@
         <div class="row2"><div class="ic">💬</div><div><b>Comment for the agent</b><span>Single-click any element to attach a comment to it. Comments collect in the panel — hit <b>Send</b> to hand the batch to the agent, which edits the deck live.</span></div></div>
         <div class="row2"><div class="ic">‹›</div><div><b>Navigate</b><span>Use ‹ / › in the top bar, or the arrow keys, to move between slides. The counter shows your place.</span></div></div>
         <div class="row2"><div class="ic">◈</div><div><b>Preview</b><span>Opens the deck in a clean new tab at the exact size it'll be presented — no editor chrome.</span></div></div>
-        <div class="row2"><div class="ic">●</div><div><b>Agent status</b><span>The dot by the panel title shows when the agent is <b>Listening</b> (green) or <b>Applying changes</b> (amber).</span></div></div>
+        <div class="row2"><div class="ic">✓</div><div><b>Track your requests</b><span>Each sent request shows a badge: <b>Queued</b> → <b>Working</b> (spinner) → <b>Done</b> (✓). The bar below shows when the agent is <b>Listening</b> (green) or <b>Working</b> (amber spinner).</span></div></div>
+        <div class="row2"><div class="ic">⏻</div><div><b>Done &amp; Close</b><span>When a stage is finished, close the editor — the agent hands over anything queued, stops listening, and moves on. Re-open anytime to keep going.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm">
+    <div class="card">
+      <div class="head">Close the editor?</div>
+      <div class="body">
+        <p>This finishes the current stage and tells the agent to stop listening for changes. Anything still in the queue will be handed over first. You can re-open the editor anytime to keep working.</p>
+        <div class="actions">
+          <button id="confirm-cancel">Cancel</button>
+          <button id="confirm-ok">Close editor</button>
+        </div>
       </div>
     </div>
   </div>
@@ -157,8 +217,9 @@
   </div>
 
   <div id="panel">
-    <div id="panelhead" class=""><span class="dot"></span><span class="txt">Connecting…</span></div>
+    <div id="panelhead"><span class="txt">Changes</span><span class="sub">sent to the agent</span></div>
     <div id="history"><div class="empty"><b>Double-click</b> any text on the slide to edit it in place.<br><br>Or <b>single-click</b> an element to comment on it — comments collect below, then <b>Send</b> the batch to the agent.</div></div>
+    <div id="agentbar" class=""><span class="ring"></span><span class="txt">Connecting…</span></div>
     <div id="queuewrap">
       <div id="queuehead">
         <b id="queuecount">0 queued</b>
@@ -358,14 +419,28 @@
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.remove('show'); });
 
+  // ---- Done & Close (end the session so the agent stops polling) -----------
+  const confirmDlg = $('#confirm');
+  $('#done').onclick = () => confirmDlg.classList.add('show');
+  $('#confirm-cancel').onclick = () => confirmDlg.classList.remove('show');
+  confirmDlg.addEventListener('click', (e) => { if (e.target === confirmDlg) confirmDlg.classList.remove('show'); });
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') confirmDlg.classList.remove('show'); });
+  $('#confirm-ok').onclick = async () => {
+    confirmDlg.classList.remove('show');
+    try { await fetch('/__viz/end', { method: 'POST' }); } catch {}
+    // the server emits `end` → the SSE handler swaps the body to "Session ended."
+  };
+
   // ---- live agent status ---------------------------------------------------
   function updateAgent(s) {
-    const h = $('#panelhead');
-    h.classList.remove('listening', 'working');
-    const txt = h.querySelector('.txt');
-    if (s.working) { h.classList.add('working'); txt.textContent = 'Applying changes…'; }
-    else if (s.listening) { h.classList.add('listening'); txt.textContent = 'Listening'; }
+    const bar = $('#agentbar');
+    bar.classList.remove('listening', 'working');
+    const txt = bar.querySelector('.txt');
+    if (s.working) { bar.classList.add('working'); txt.textContent = s.note || 'Working…'; }
+    else if (s.listening) { bar.classList.add('listening'); txt.textContent = 'Listening for changes'; }
     else { txt.textContent = 'Agent not listening'; }
+    // item badges advance in lockstep with the agent state
+    renderHistory();
   }
 
   // ---- comment popup -------------------------------------------------------
@@ -430,17 +505,38 @@
   $('#addmsg').onclick = addComposerToQueue;
   $('#msg').addEventListener('keydown', (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); addComposerToQueue(); } });
 
+  const STATUS = {
+    queued:  { label: 'Queued',  title: 'Waiting for the agent to pick it up' },
+    working: { label: 'Working', title: 'The agent is applying this' },
+    done:    { label: 'Done',    title: 'Applied by the agent' },
+  };
+  function statusBadge(st) {
+    const s = STATUS[st] || STATUS.queued;
+    const mk = st === 'done' ? '✓' : '';
+    return '<span class="st ' + (st || 'queued') + '" title="' + s.title + '">' +
+      '<span class="mk">' + mk + '</span>' + s.label + '</span>';
+  }
+  let histSig = '';
   async function renderHistory() {
     const r = await fetch('/__viz/history'); const { sent } = await r.json();
     const h = $('#history');
     if (!sent.length) return;
+    // skip the DOM rebuild (and scroll jump) when nothing actually changed
+    const sig = sent.map((m) => m.ts + ':' + (m.status || '')).join(',');
+    if (sig === histSig) return;
+    const atBottom = h.scrollHeight - h.scrollTop - h.clientHeight < 40;
+    histSig = sig;
     h.innerHTML = sent.map((m) =>
-      '<div class="msg"><div class="meta">' +
-        (m.slide ? '<span class="chip">slide ' + m.slide + '</span>' : '') +
-        (m.selector ? '<span class="chip sel">' + escapeHtml(m.selector) + '</span>' : '') +
-      '</div><div>' + escapeHtml(m.message) + '</div></div>'
+      '<div class="msg ' + (m.status || 'queued') + '">' +
+        '<div class="meta">' +
+          (m.slide ? '<span class="chip">slide ' + m.slide + '</span>' : '') +
+          '<span class="spacer"></span>' + statusBadge(m.status) +
+        '</div>' +
+        (m.selector ? '<div class="meta"><span class="chip sel">' + escapeHtml(m.selector) + '</span></div>' : '') +
+        '<div>' + escapeHtml(m.message) + '</div>' +
+      '</div>'
     ).join('');
-    h.scrollTop = h.scrollHeight;
+    if (atBottom) h.scrollTop = h.scrollHeight;
   }
   const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 

@@ -49,6 +49,20 @@ function setProcessing(v) {
   bus.emit('agent');
 }
 
+// Per-item lifecycle (drives the panel's queued → working → done badges):
+//   queued   → sitting in the queue, the agent hasn't picked it up yet
+//   working  → the agent drained it in a poll and is applying it
+//   done     → the agent re-armed its poll, so that batch is applied
+function markItems(items, status) {
+  for (const it of items) if (it && it.ts != null) it.status = status;
+}
+function finishWorking() {
+  // A fresh poll means the previous batch has been applied — mark it done.
+  let changed = false;
+  for (const e of sentLog) if (e.status === 'working') { e.status = 'done'; changed = true; }
+  if (changed) bus.emit('agent');
+}
+
 // ---------------------------------------------------------------- helpers ---
 
 function send(res, status, body, headers = {}) {
@@ -102,6 +116,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/__viz/health') return json(res, 200, { ok: true, deck: DECK_PATH });
     if (p === '/__viz/end' && req.method === 'POST') {
       json(res, 200, { ok: true });
+      finishWorking();                  // settle any in-flight badges before we close
       bus.emit('end');
       setTimeout(() => process.exit(0), 50);
       return;
@@ -158,6 +173,7 @@ const server = http.createServer(async (req, res) => {
         selector: item.selector ?? null,    // CSS selector of clicked element
         snippet: item.snippet ?? null,      // small outerHTML excerpt
         ts: sentLog.length + 1,             // monotonic id (no Date in sandbox-safe path)
+        status: 'queued',                   // queued → working → done
       };
       if (!entry.message) return json(res, 400, { error: 'message required' });
       feedbackQueue.push(entry);
@@ -170,8 +186,10 @@ const server = http.createServer(async (req, res) => {
 
     // --- agent long-poll: drain the queue, or wait for it to fill ----------
     if (p === '/__viz/poll') {
+      finishWorking();                  // a new poll ⇒ the previous batch is applied → done
       if (feedbackQueue.length) {
         const items = feedbackQueue.splice(0);
+        markItems(items, 'working');    // picked up → panel shows the spinner on these
         setProcessing(true);            // returned tasks → panel shows "Applying"
         return json(res, 200, { items, pending: 0 });
       }
@@ -181,6 +199,7 @@ const server = http.createServer(async (req, res) => {
         if (done) return;
         done = true;
         pollers = Math.max(0, pollers - 1);
+        markItems(items, 'working');    // picked up → spinner on these items
         setProcessing(true);            // got tasks → "Applying" until we re-arm
         clearInterval(hb);
         bus.off('feedback', onFb);

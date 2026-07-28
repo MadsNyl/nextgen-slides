@@ -95,17 +95,26 @@ Turn the interview into a **content outline** and open it for the user to edit:
    edit it in place**, use ‹ / › (or arrows) to move between slides, and
    single-click → comment to ask you to draft/restructure something. **Say "done"
    in chat when the content is ready.**
+5. **Immediately start the poll loop (Phase 3) — do not ask whether to begin
+   polling.** An open editor with no poller is a dead editor: the user's comments
+   would pile up unheard. Launching the editor and starting to poll are one
+   inseparable action.
 
 ### Phase 3 — Collaborate on content (live loop)
-While the user works, listen and help with wording/structure:
+Whenever the editor is open, you **must** be in the poll loop — start it the
+moment you launch, without asking. Listen and help with wording/structure:
 ```bash
 node <skill>/visualizer/bin/slides-viz.js poll deck.html   # long-polls until they send
 ```
 Each item prints its `slide` + `target` selector + `message`. Apply edits to
-`deck.html` (it live-reloads), then poll again. The user edits text inline; you
-handle drafting, reordering, splitting/merging slides. Re-read `deck.html` before
+`deck.html` (it live-reloads), then **poll again immediately** — re-arming the
+poll is also what flips the panel's per-item badge from *Working* to *Done ✓*, so
+the user can see each request land. The user edits text inline; you handle
+drafting, reordering, splitting/merging slides. Re-read `deck.html` before
 editing — the user may have changed it. **Stay in this loop until the user says
-they're done with the content.** (Still white/unstyled the whole time.)
+they're done, or the poll reports `SESSION ENDED by user`** (they clicked **Done
+& Close** in the editor) — then stop polling and move on. (Still white/unstyled
+the whole time.)
 
 ### Phase 4 — Style interview
 Once the user says the content is ready, **enter the design phase by asking, not
@@ -134,13 +143,20 @@ content to match, and strip all outline scaffolding (`.modebar`, `.slidelabel`,
 live-reloads the finished deck — then keep polling to tweak it live.
 
 ### End the session
+The user can end a stage themselves with the editor's **Done & Close** button
+(top bar, beside Help/Preview) — it confirms, hands over anything still queued,
+then stops the server. Your next `poll` returns `SESSION ENDED by user`; stop
+polling when you see it. You can also end it from the CLI:
 ```bash
 node <skill>/visualizer/bin/slides-viz.js end deck.html
 ```
 
-The live editor (double-click to edit, single-click to comment, Preview button,
-Listening/Applying status) works identically in both the outline and styled
-phases — it's the same `.slide` / `.active` / `window.goToSlide` contract.
+The live editor works identically in both the outline and styled phases — it's
+the same `.slide` / `.active` / `window.goToSlide` contract. Each request the
+user sends carries a live badge in the panel (**Queued → Working → Done ✓**), and
+a status bar below the sent items shows whether the agent is **Listening** or
+**Working** — both driven by your poll loop, which is why you must keep polling
+the whole time the editor is open.
 
 ---
 

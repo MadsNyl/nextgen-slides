@@ -154,7 +154,8 @@ async function poll(deck) {
   for (const it of items) {
     if (it.message === '__session_ended__') { console.log('SESSION ENDED by user.'); continue; }
     console.log('──────────────────────────────────────');
-    console.log(`slide: ${it.slide ?? '(current)'}`);
+    if (it.time) console.log(`at: ${it.time} (video timecode)`);
+    else console.log(`slide: ${it.slide ?? '(current)'}`);
     if (it.selector) console.log(`target: ${it.selector}`);
     if (it.snippet) console.log(`snippet: ${it.snippet}`);
     console.log(`message: ${it.message}`);

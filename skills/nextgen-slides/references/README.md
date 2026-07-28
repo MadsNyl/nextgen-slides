@@ -39,6 +39,20 @@ or a layout system.
 - [`style-presets.md`](style-presets.md) — committed visual directions to draw from.
 - [`animation-patterns.md`](animation-patterns.md) — motion guidance.
 
+## Videos
+
+Two motion-graphics **video** references, built the same self-scaling 1920×1080
+way but time-driven instead of slide-driven — `.scene` elements with `data-dur`
+on one master-clock timeline, exposing `window.videoDirector` (so the editor
+shows a play/scrub/speed transport). See [Building videos](../SKILL.md#building-videos-instead-of-slides).
+
+- [`motion-explainer.html`](motion-explainer.html) — an animated explainer of the
+  skill itself (typed prompt, a drawn pipeline with a loop-back arc, a live-edit
+  loop, a self-contained scene, a CTA). **It embeds the timeline engine** — copy
+  it to start a new video.
+- [`bold-signal-video.html`](bold-signal-video.html) — a stat-driven hype reel
+  (kinetic typography + animated count-ups).
+
 ## Using a template
 
 1. Copy the file you like to your deck path (e.g. `cp references/swiss-grid.html deck.html`).

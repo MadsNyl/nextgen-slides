@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>slides-viz · video editor</title>
+<link rel="stylesheet" href="/__viz/ui/editor.css" />
+<style>
+  /* video-only: the transport bar replaces the slide nav */
+  #transport { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; }
+  #transport #playpause { font-size: 14px; min-width: 34px; justify-content: center; background: var(--panel-2); }
+  #transport #playpause:hover { background: var(--border); }
+  #transport #scrub { -webkit-appearance: none; appearance: none; flex: 1; min-width: 60px; height: 5px;
+    border-radius: 999px; background: var(--panel-2); cursor: pointer; outline: none; }
+  #transport #scrub::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px;
+    border-radius: 50%; background: var(--accent); border: 2px solid var(--panel); cursor: pointer; }
+  #transport #scrub::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid var(--panel);
+    border-radius: 50%; background: var(--accent); cursor: pointer; }
+  #transport #timecode2 { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px;
+    white-space: nowrap; font-family: ui-monospace, Menlo, monospace; }
+  #transport #speed { background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 4px 6px; font-size: 12px; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div id="topbar">
+    <div id="transport">
+      <button id="playpause" title="Play / Pause (space)">▶</button>
+      <input id="scrub" type="range" min="0" max="1000" value="0" step="10" title="Scrub the timeline">
+      <span id="timecode2">0:00 / 0:00</span>
+      <select id="speed" title="Playback speed">
+        <option value="0.25">0.25×</option>
+        <option value="0.5">0.5×</option>
+        <option value="1" selected>1×</option>
+        <option value="1.5">1.5×</option>
+        <option value="2">2×</option>
+      </select>
+    </div>
+    <button id="help" title="How the editor works">Help</button>
+    <button id="preview" title="Open the video in a clean new tab">Preview</button>
+    <button id="done" title="Finish this stage and continue">Continue</button>
+  </div>
+
+  <div id="modal">
+    <div class="card">
+      <div class="head"><span>How the video editor works</span><span class="spacer"></span><button id="modal-close">✕</button></div>
+      <div class="body">
+        <div class="row2"><div class="ic">▶</div><div><b>Play &amp; scrub</b><span>Use the transport bar to play/pause (or press <b>space</b>), drag the scrubber to move through the timeline, and change the <b>speed</b> to inspect a moment in slow motion.</span></div></div>
+        <div class="row2"><div class="ic">💬</div><div><b>Comment for the agent</b><span>Single-click any element to comment on it — it <b>pauses</b> and stamps the current <b>timecode</b>, so the agent knows exactly when you mean. Comments collect below; hit <b>Send</b>.</span></div></div>
+        <div class="row2"><div class="ic">✎</div><div><b>Edit text in place</b><span>Double-click any text on the canvas, type, then press Enter (Esc to cancel). Changes save straight to the file.</span></div></div>
+        <div class="row2"><div class="ic">↺</div><div><b>Replay</b><span>The video plays through once and stops on the final frame. The transport button becomes <b>Replay</b> — click it (or space) to watch again from the start.</span></div></div>
+        <div class="row2"><div class="ic">✓</div><div><b>Track your requests</b><span>Each sent request shows a badge: <b>Queued</b> → <b>Working</b> (spinner) → <b>Done</b> (✓). The bar below shows when the agent is <b>Listening</b> or <b>Working</b>.</span></div></div>
+        <div class="row2"><div class="ic">⏻</div><div><b>Continue</b><span>When the video is finished, hit Continue — the agent hands over anything queued, stops listening, and moves on to the next step. Re-open the editor anytime to keep going.</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirm">
+    <div class="card">
+      <div class="head">Close the editor?</div>
+      <div class="body">
+        <p>This finishes the current stage and tells the agent to stop listening for changes. Anything still in the queue will be handed over first. You can re-open the editor anytime to keep working.</p>
+        <div class="actions">
+          <button id="confirm-cancel">Cancel</button>
+          <button id="confirm-ok">Close editor</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="stage">
+    <iframe id="deck" src="/__viz/deck"></iframe>
+    <div id="savetoast">saved ✓</div>
+    <div id="popup">
+      <div class="sel" id="popup-sel"></div>
+      <textarea id="popup-text" placeholder="Comment on this element…"></textarea>
+      <div class="row">
+        <button class="btn sm" id="popup-add">Add to queue</button>
+        <button class="btn sm" id="popup-cancel" style="background:transparent;border:1px solid var(--border);color:var(--text)">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="panel">
+    <div id="panelhead"><span class="txt">Changes</span><span class="sub">sent to the agent</span></div>
+    <div id="history"><div class="empty"><b>Single-click</b> any element to comment on it — the comment captures the current <b>timecode</b>, then collects below to <b>Send</b> to the agent.<br><br>Or <b>double-click</b> text to edit it in place.</div></div>
+    <div id="agentbar"><span class="ring"></span><span class="txt">Connecting…</span></div>
+    <div id="queuewrap">
+      <div id="queuehead">
+        <b id="queuecount">0 queued</b>
+        <span class="spacer"></span>
+        <button class="btn sm" id="sendqueue">Send to agent ▸</button>
+      </div>
+      <div id="queuelist"></div>
+    </div>
+    <div id="composer">
+      <textarea id="msg" placeholder="…or type a general task for this video (⌘/Ctrl+Enter to queue)"></textarea>
+      <div class="row">
+        <span class="hint2">Added to the queue above — attaches to the current timecode</span>
+        <span class="spacer"></span>
+        <button class="btn" id="addmsg">Add</button>
+      </div>
+    </div>
+  </div>
+
+<script src="/__viz/ui/editor-core.js"></script>
+<script>
+/* ---- video adapter: transport (play/scrub/speed/replay) + "comment at T" -- */
+(function () {
+  let director = null, scrubbing = false;
+  const q = (s) => document.querySelector(s);
+
+  window.initEditor({
+    initControls(core) {
+      const scrub = q('#scrub');
+      q('#playpause').onclick = () => { if (director) director.toggle(); };
+      q('#speed').onchange = () => { if (director) director.setRate(parseFloat(q('#speed').value)); };
+      scrub.addEventListener('pointerdown', () => { scrubbing = true; if (director) director.pause(); });
+      scrub.addEventListener('input', () => { if (director) director.seek(+scrub.value); });
+      const stop = () => { scrubbing = false; };
+      scrub.addEventListener('change', stop); scrub.addEventListener('pointerup', stop);
+      addEventListener('keydown', (e) => {
+        if (e.key !== ' ') return;
+        const t = e.target;
+        if (t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable)) return;
+        e.preventDefault(); if (director) director.toggle();
+      });
+    },
+    onBind(core) {
+      let win = null; try { win = core.deck.contentWindow; } catch (e) {}
+      const vd = win && win.videoDirector;
+      director = vd || null;
+      if (!vd || vd.__vizWired) return;              // wire each director instance once
+      vd.__vizWired = true;
+      const scrub = q('#scrub');
+      q('#speed').value = String(vd.rate());
+      vd.onTick((st) => {
+        if (!scrubbing) scrub.value = Math.round(st.t);
+        scrub.max = Math.max(1, Math.round(st.duration));
+        q('#timecode2').textContent = core.tfmt(st.t) + ' / ' + core.tfmt(st.duration);
+        const ended = !st.playing && st.duration > 0 && st.t >= st.duration - 1;
+        const btn = q('#playpause');
+        btn.textContent = st.playing ? '❚❚' : (ended ? '↺' : '▶');
+        btn.title = ended ? 'Replay' : 'Play / Pause (space)';
+      });
+    },
+    commentContext(core, { pause }) {
+      if (!director) return {};
+      if (pause) director.pause();
+      return { time: core.tfmt(director.currentTime()) };
+    },
+  });
+})();
+</script>
+</body>
+</html>

@@ -58,7 +58,7 @@ body {
 #modal .row2 span { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
 #modal .row2 span b { color: var(--text); }
 
-/* ---- confirm dialog (Done & Close) ---- */
+/* ---- confirm dialog (Continue) ---- */
 #confirm { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;
   background: rgba(0,0,0,.55); backdrop-filter: blur(2px); }
 #confirm.show { display: flex; }

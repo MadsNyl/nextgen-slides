@@ -184,7 +184,7 @@ window.initEditor = function initEditor(adapter) {
   modal.addEventListener('click', (e) => { if (e.target === modal) modal.classList.remove('show'); });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') modal.classList.remove('show'); });
 
-  // ---- Done & Close (end the session so the agent stops polling) -----------
+  // ---- Continue (end the session so the agent stops polling) --------------
   const confirmDlg = $('#confirm');
   $('#done').onclick = () => confirmDlg.classList.add('show');
   $('#confirm-cancel').onclick = () => confirmDlg.classList.remove('show');

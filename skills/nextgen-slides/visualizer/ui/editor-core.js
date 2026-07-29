@@ -196,6 +196,74 @@ window.initEditor = function initEditor(adapter) {
     // the server emits `end` → the SSE handler swaps the body to "Session ended."
   };
 
+  // ---- Publish to the public deploy host -----------------------------------
+  // The local server does the actual upload (and safely keeps the returned
+  // update key on disk) — the browser just collects an optional password and
+  // shows the resulting public URL. Both editor shells provide the markup.
+  (function initPublish() {
+    const dlg = $('#publish'); const openBtn = $('#publishbtn');
+    if (!dlg || !openBtn) return;
+    const pw = $('#publish-pw'), go = $('#publish-go'), err = $('#publish-err');
+    const result = $('#publish-result'), urlIn = $('#publish-url');
+    const openLink = $('#publish-openlink'), copyBtn = $('#publish-copy');
+    let published = false;
+
+    const close = () => dlg.classList.remove('show');
+    const showErr = (m) => { err.textContent = m; err.classList.add('show'); };
+
+    async function refreshStatus() {
+      err.classList.remove('show'); result.classList.remove('show');
+      try {
+        const s = await (await fetch('/__viz/publish-status')).json();
+        published = !!s.published;
+        openBtn.classList.toggle('live', published);
+        $('#publish-title').textContent = published ? 'Update your published deck' : 'Publish to the web';
+        $('#publish-desc').textContent = published
+          ? 'Overwrite the deck already live at the link below with the current version.'
+          : 'Upload this deck to a free public URL on ' + (s.origin || 'the deploy host').replace(/^https?:\/\//, '') + '. Anyone with the link can view it.';
+        go.textContent = published ? 'Update ▸' : 'Publish ▸';
+        pw.placeholder = published
+          ? (s.hasPassword ? 'Leave blank to keep the current password' : 'Add a password (optional)')
+          : 'Leave blank for no password';
+        if (published && s.url) { urlIn.value = s.url; openLink.href = s.url; result.classList.add('show'); }
+      } catch (e) { /* offline status is non-fatal; user can still try to publish */ }
+    }
+
+    openBtn.onclick = () => { pw.value = ''; dlg.classList.add('show'); refreshStatus().then(() => pw.focus()); };
+    $('#publish-close').onclick = close;
+    $('#publish-cancel').onclick = close;
+    dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); });
+
+    go.onclick = async () => {
+      err.classList.remove('show');
+      go.disabled = true; const label = go.textContent; go.textContent = published ? 'Updating…' : 'Publishing…';
+      try {
+        const r = await fetch('/__viz/publish', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ password: pw.value }),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) { showErr(data.error || 'Publish failed. Please try again.'); return; }
+        published = true; openBtn.classList.add('live');
+        urlIn.value = data.url; openLink.href = data.url; result.classList.add('show');
+        $('#publish-title').textContent = 'Published ✓';
+        $('#publish-desc').textContent = 'Your deck is live. Re-publish anytime to push the latest version to the same link.';
+        go.textContent = 'Update ▸'; pw.value = '';
+        return;
+      } catch (e) { showErr('Could not reach the server. Is the editor still running?'); }
+      finally { go.disabled = false; if (go.textContent === 'Publishing…' || go.textContent === 'Updating…') go.textContent = label; }
+    };
+
+    copyBtn.onclick = async () => {
+      try { await navigator.clipboard.writeText(urlIn.value); }
+      catch (e) { urlIn.select(); document.execCommand && document.execCommand('copy'); }
+      const t = copyBtn.textContent; copyBtn.textContent = 'Copied ✓';
+      setTimeout(() => { copyBtn.textContent = t; }, 1200);
+    };
+
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  })();
+
   // ---- live agent status ---------------------------------------------------
   function updateAgent(s) {
     const bar = $('#agentbar');

@@ -178,6 +178,17 @@ polling when you see it. You can also end it from the CLI:
 node <skill>/visualizer/bin/slides-viz.js end deck.html
 ```
 
+### Publish to a public URL
+The editor's **Publish** button (top bar, beside Preview) uploads the current
+deck to the public deploy host (`nextgenslides.dev`) and returns a shareable
+`/s/<id>` link. The dialog takes an **optional password** — set one and viewers
+must enter it to open the page. The upload is proxied through the local server
+(`POST /__viz/publish`), never the browser, so the host's one-time **update key
+stays a secret**: it's written to `~/.slides-viz/tokens.json` (mode `0600`),
+keyed by deck path. Re-publishing overwrites the **same** link in place using
+that stored key — the user never handles the token. Point at a different host
+with `NEXTGEN_ORIGIN`. This is a user action; you don't publish on their behalf.
+
 The live editor works identically in both the outline and styled phases — it's
 the same `.slide` / `.active` / `window.goToSlide` contract. Each request the
 user sends carries a live badge in the panel (**Queued → Working → Done ✓**), and

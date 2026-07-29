@@ -196,6 +196,21 @@ window.initEditor = function initEditor(adapter) {
     // the server emits `end` → the SSE handler swaps the body to "Session ended."
   };
 
+  // ---- overflow menu (Help / Preview / Publish) ----------------------------
+  (function initMenu() {
+    const menu = $('#menu'), btn = $('#menubtn');
+    if (!menu || !btn) return;
+    const close = () => { menu.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const open = menu.classList.toggle('open');
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    };
+    $('#menulist').addEventListener('click', close);     // choosing an item dismisses the menu
+    addEventListener('click', (e) => { if (!menu.contains(e.target)) close(); });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  })();
+
   // ---- Publish to the public deploy host -----------------------------------
   // The local server does the actual upload (and safely keeps the returned
   // update key on disk) — the browser just collects an optional password and
@@ -203,11 +218,13 @@ window.initEditor = function initEditor(adapter) {
   (function initPublish() {
     const dlg = $('#publish'); const openBtn = $('#publishbtn');
     if (!dlg || !openBtn) return;
+    const menuBtn = $('#menubtn');   // the ⋯ trigger — shows the published state while the menu is closed
     const pw = $('#publish-pw'), go = $('#publish-go'), err = $('#publish-err');
     const result = $('#publish-result'), urlIn = $('#publish-url');
     const openLink = $('#publish-openlink'), copyBtn = $('#publish-copy');
     let published = false;
 
+    const setLive = (v) => { openBtn.classList.toggle('live', v); if (menuBtn) menuBtn.classList.toggle('live', v); };
     const close = () => dlg.classList.remove('show');
     const showErr = (m) => { err.textContent = m; err.classList.add('show'); };
 
@@ -216,7 +233,7 @@ window.initEditor = function initEditor(adapter) {
       try {
         const s = await (await fetch('/__viz/publish-status')).json();
         published = !!s.published;
-        openBtn.classList.toggle('live', published);
+        setLive(published);
         $('#publish-title').textContent = published ? 'Update your published deck' : 'Publish to the web';
         $('#publish-desc').textContent = published
           ? 'Overwrite the deck already live at the link below with the current version.'
@@ -244,7 +261,7 @@ window.initEditor = function initEditor(adapter) {
         });
         const data = await r.json().catch(() => ({}));
         if (!r.ok) { showErr(data.error || 'Publish failed. Please try again.'); return; }
-        published = true; openBtn.classList.add('live');
+        published = true; setLive(true);
         urlIn.value = data.url; openLink.href = data.url; result.classList.add('show');
         $('#publish-title').textContent = 'Published ✓';
         $('#publish-desc').textContent = 'Your deck is live. Re-publish anytime to push the latest version to the same link.';

@@ -27,25 +27,34 @@ body {
   padding: 5px 10px; border-radius: 7px; font-size: 15px; display: inline-flex; align-items: center; gap: 6px; }
 #topbar button:hover { background: var(--panel-2); }
 #topbar .hint { flex: 1; text-align: center; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Help + Preview + Continue: identical size, rounded to match the editor's
-   other buttons (2 ids beats the generic #topbar button rule) */
-#topbar #help, #topbar #preview, #topbar #done {
+/* Continue: filled green (marks moving forward), standalone at the far right */
+#topbar #done {
   font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 8px;
-  border: 1px solid transparent; min-width: 96px; justify-content: center; }
-#topbar #help { color: var(--muted); border-color: var(--border); background: transparent; }
-#topbar #help:hover { color: var(--text); background: var(--panel-2); }
-#topbar #preview { background: var(--accent); color: #fff; }
-#topbar #preview:hover { background: var(--accent-2); }
-/* Continue: filled green (marks moving forward), sits beside Help/Preview */
-#topbar #done { background: var(--good); color: #06210f; }
+  border: 1px solid transparent; min-width: 96px; justify-content: center;
+  background: var(--good); color: #06210f; }
 #topbar #done:hover { filter: brightness(1.08); }
-/* Publish: neutral outline, matches the Help/Preview/Continue size */
-#topbar #publishbtn {
-  font-size: 13px; font-weight: 600; padding: 6px 16px; border-radius: 8px;
-  border: 1px solid var(--border); min-width: 96px; justify-content: center;
-  color: var(--text); background: var(--panel-2); }
-#topbar #publishbtn:hover { background: var(--border); }
-#topbar #publishbtn.live { color: var(--good); border-color: rgba(53,192,127,.4); background: rgba(53,192,127,.1); }
+
+/* ---- overflow menu (Help / Preview / Publish) beside Continue ---- */
+#menu { position: relative; }
+#topbar #menubtn {
+  font-size: 18px; font-weight: 700; line-height: 1; padding: 6px 11px; border-radius: 8px;
+  border: 1px solid var(--border); background: var(--panel-2); color: var(--text); min-width: 0; }
+#topbar #menubtn:hover, #menu.open #menubtn { background: var(--border); }
+/* published indicator: the ⋯ button picks up a green edge so state shows while closed */
+#topbar #menubtn.live { color: var(--good); border-color: rgba(53,192,127,.45); background: rgba(53,192,127,.1); }
+#menulist {
+  position: absolute; top: calc(100% + 7px); right: 0; z-index: 40; display: none;
+  min-width: 168px; padding: 6px; background: var(--panel); border: 1px solid var(--border);
+  border-radius: 11px; box-shadow: 0 18px 48px rgba(0,0,0,.55); flex-direction: column; gap: 2px; }
+#menu.open #menulist { display: flex; }
+#menulist button {
+  width: 100%; justify-content: flex-start; text-align: left; font-size: 13px; font-weight: 600;
+  padding: 9px 11px; border-radius: 8px; border: 0; background: transparent; color: var(--text);
+  display: flex; align-items: center; gap: 9px; }
+#menulist button:hover { background: var(--panel-2); }
+#menulist button .mi { flex: none; width: 16px; text-align: center; color: var(--muted); font-size: 13px; }
+#menulist #publishbtn.live { color: var(--good); }
+#menulist #publishbtn.live .mi { color: var(--good); }
 
 /* ---- publish dialog (upload to the deploy host) ---- */
 #publish { position: fixed; inset: 0; z-index: 60; display: none; align-items: center; justify-content: center;

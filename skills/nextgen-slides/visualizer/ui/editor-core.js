@@ -186,12 +186,7 @@ window.initEditor = function initEditor(adapter) {
     deck.src = deck.src;
   }
   const refreshBtn = $('#refresh');
-  if (refreshBtn) refreshBtn.onclick = () => {
-    refreshBtn.classList.remove('spinning');
-    void refreshBtn.offsetWidth;            // reflow so the CSS spin restarts on every click
-    refreshBtn.classList.add('spinning');
-    reloadDeck();
-  };
+  if (refreshBtn) refreshBtn.onclick = reloadDeck;   // a menu item; the menu closes itself on click
 
   // ---- help dialog ---------------------------------------------------------
   const modal = $('#modal');

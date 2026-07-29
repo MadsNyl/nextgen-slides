@@ -34,15 +34,13 @@ body {
   background: var(--good); color: #06210f; }
 #topbar #done:hover { filter: brightness(1.08); }
 
-/* ---- icon buttons in the top bar (Refresh + ⋯ menu) ---- */
-#topbar #refresh, #topbar #menubtn {
+/* ---- ⋯ menu button in the top bar ---- */
+#topbar #menubtn {
   font-size: 18px; font-weight: 700; line-height: 1; padding: 6px 10px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--panel-2); color: var(--text); min-width: 0; }
-#topbar #refresh:hover, #topbar #menubtn:hover, #menu.open #menubtn { background: var(--border); }
-#topbar #refresh svg { width: 17px; height: 17px; display: block; }
-#topbar #refresh.spinning svg { animation: spin .6s linear; }
+#topbar #menubtn:hover, #menu.open #menubtn { background: var(--border); }
 
-/* ---- overflow menu (Help / Preview / Publish) beside Continue ---- */
+/* ---- overflow menu (Publish / Preview / Refresh / Help) beside Continue ---- */
 #menu { position: relative; }
 /* published indicator: the ⋯ button picks up a green edge so state shows while closed */
 #topbar #menubtn.live { color: var(--good); border-color: rgba(53,192,127,.45); background: rgba(53,192,127,.1); }

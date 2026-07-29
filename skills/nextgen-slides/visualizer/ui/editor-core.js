@@ -177,6 +177,22 @@ window.initEditor = function initEditor(adapter) {
 
   $('#preview').onclick = () => window.open('/__viz/preview', '_blank');
 
+  // ---- manual deck refresh -------------------------------------------------
+  // Re-fetches the deck HTML and rebinds — recovers from a stuck live-reload or
+  // a structural change (e.g. a newly added slide) that left the view desynced.
+  function reloadDeck() {
+    closePopup(); selectedEl = null; hoverEl = null;
+    if (deck.contentWindow) { try { deck.contentWindow.location.reload(); return; } catch (e) {} }
+    deck.src = deck.src;
+  }
+  const refreshBtn = $('#refresh');
+  if (refreshBtn) refreshBtn.onclick = () => {
+    refreshBtn.classList.remove('spinning');
+    void refreshBtn.offsetWidth;            // reflow so the CSS spin restarts on every click
+    refreshBtn.classList.add('spinning');
+    reloadDeck();
+  };
+
   // ---- help dialog ---------------------------------------------------------
   const modal = $('#modal');
   $('#help').onclick = () => modal.classList.add('show');
@@ -399,11 +415,7 @@ window.initEditor = function initEditor(adapter) {
     try { const v = JSON.parse(e.data).v; if (serverV !== null && v !== serverV) { location.reload(); return; } serverV = v; } catch (err) {}
   });
   es.addEventListener('agent', (e) => { try { updateAgent(JSON.parse(e.data)); } catch (err) {} });
-  es.addEventListener('reload', () => {
-    if (editingEl) return;
-    closePopup(); selectedEl = null; hoverEl = null;
-    deck.contentWindow ? deck.contentWindow.location.reload() : (deck.src = deck.src);
-  });
+  es.addEventListener('reload', () => { if (editingEl) return; reloadDeck(); });
   es.addEventListener('end', () => { document.body.innerHTML = '<div class="empty" style="margin-top:20vh">Session ended.</div>'; });
 
   // ---- kick things off -----------------------------------------------------

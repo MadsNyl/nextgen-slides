@@ -12,13 +12,22 @@
 // the CLI records {port,pid} per deck path in ~/.slides-viz/state.json.
 
 const http = require('node:http');
+const https = require('node:https');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
+const os = require('node:os');
 const { EventEmitter } = require('node:events');
 
 const DECK_PATH = process.env.SLIDES_VIZ_DECK;
 const PORT = Number(process.env.SLIDES_VIZ_PORT || 0);
+
+// Public deploy host (nextgen-slides-web). Overridable for staging/local hosts.
+const NEXTGEN_ORIGIN = (process.env.NEXTGEN_ORIGIN || 'https://nextgenslides.dev').replace(/\/+$/, '');
+// Update keys handed out by the deploy host are secrets — we keep them OUT of the
+// browser entirely, in a 0600 file next to the CLI's own state (keyed by deck path).
+const TOKEN_DIR = path.join(os.homedir(), '.slides-viz');
+const TOKEN_FILE = path.join(TOKEN_DIR, 'tokens.json');
 if (!DECK_PATH) {
   console.error('SLIDES_VIZ_DECK env var is required');
   process.exit(1);
@@ -90,6 +99,59 @@ function injectSdk(html) {
   const idx = html.toLowerCase().lastIndexOf('</body>');
   if (idx === -1) return html + '\n' + tag;
   return html.slice(0, idx) + tag + '\n' + html.slice(idx);
+}
+
+// ---------------------------------------------------- publish (deploy host) ---
+// The whole point of proxying the upload through THIS local server (instead of
+// letting the browser call the deploy host directly) is twofold: the host sends
+// no CORS headers, and — more importantly — the returned updateKey is a secret
+// the browser should never see or store. We hold it here, on disk, 0600.
+
+async function readTokens() {
+  try { return JSON.parse(await fsp.readFile(TOKEN_FILE, 'utf8')); } catch { return {}; }
+}
+async function writeTokens(all) {
+  await fsp.mkdir(TOKEN_DIR, { recursive: true });
+  await fsp.writeFile(TOKEN_FILE, JSON.stringify(all, null, 2), { mode: 0o600 });
+  try { await fsp.chmod(TOKEN_FILE, 0o600); } catch {}   // enforce even if the file pre-existed
+}
+const getToken = async () => (await readTokens())[DECK_PATH] || null;
+async function setToken(rec) { const all = await readTokens(); all[DECK_PATH] = rec; await writeTokens(all); }
+async function clearToken() { const all = await readTokens(); delete all[DECK_PATH]; await writeTokens(all); }
+
+// A deck that exposes window.videoDirector is a "video"; otherwise a "deck".
+// Title comes straight from the document's <title> so the listing reads nicely.
+function deckMeta(html) {
+  const type = /videoDirector/.test(html) ? 'video' : 'deck';
+  const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = (m ? m[1] : '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return { type, title };
+}
+
+// Minimal one-shot HTTPS/HTTP request to the deploy host (raw text/html body).
+function remoteRequest(method, url, { body = null, bearer = null } = {}) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lib = u.protocol === 'https:' ? https : http;
+    const data = body != null ? Buffer.from(body, 'utf8') : null;
+    const req = lib.request(
+      {
+        method,
+        hostname: u.hostname,
+        port: u.port || (u.protocol === 'https:' ? 443 : 80),
+        path: u.pathname + u.search,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          ...(data ? { 'Content-Length': data.length } : {}),
+          ...(bearer ? { Authorization: 'Bearer ' + bearer } : {}),
+        },
+      },
+      (res) => { let d = ''; res.on('data', (c) => (d += c)); res.on('end', () => resolve({ status: res.statusCode, body: d })); }
+    );
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
 }
 
 // ---------------------------------------------------------- file watching ---
@@ -176,6 +238,51 @@ const server = http.createServer(async (req, res) => {
       if (typeof source !== 'string') return json(res, 400, { error: 'source required' });
       await fsp.writeFile(DECK_PATH, source, 'utf8'); // fs.watch will trigger reload
       return json(res, 200, { ok: true });
+    }
+
+    // --- publish to the public deploy host ---------------------------------
+    // Has this deck been published before? (drives the dialog's create-vs-update
+    // wording and the "live at …" link). We never expose the updateKey.
+    if (p === '/__viz/publish-status') {
+      const rec = await getToken();
+      return json(res, 200, {
+        origin: NEXTGEN_ORIGIN,
+        published: !!rec,
+        id: rec ? rec.id : null,
+        url: rec ? rec.url : null,
+        hasPassword: rec ? !!rec.hasPassword : false,
+      });
+    }
+    // Upload the current deck file. First publish → POST (returns id/updateKey,
+    // which we stash); thereafter → PUT with the stored key to overwrite in place.
+    if (p === '/__viz/publish' && req.method === 'POST') {
+      const raw = await readBody(req);
+      const opts = raw ? JSON.parse(raw) : {};
+      const password = typeof opts.password === 'string' ? opts.password.trim() : '';
+      const html = await fsp.readFile(DECK_PATH, 'utf8');
+      const { type, title } = deckMeta(html);
+      const rec = await getToken();
+
+      if (rec && rec.updateKey) {
+        // Update the existing deployment. A password is only sent when the user
+        // typed one (the host keeps the old one on an empty value — can't clear).
+        const q = password ? '?password=' + encodeURIComponent(password) : '';
+        const r = await remoteRequest('PUT', `${NEXTGEN_ORIGIN}/api/deploy/${rec.id}${q}`, { body: html, bearer: rec.updateKey });
+        if (r.status === 401) { await clearToken(); return json(res, 409, { error: 'The stored update key was rejected. Publish again to create a fresh deployment.' }); }
+        if (r.status !== 204 && r.status !== 200) return json(res, 502, { error: 'Update failed (' + r.status + ')', detail: r.body.slice(0, 200) });
+        if (password) { rec.hasPassword = true; await setToken(rec); }
+        return json(res, 200, { updated: true, id: rec.id, url: rec.url, hasPassword: !!rec.hasPassword });
+      }
+
+      // First publish.
+      const qs = new URLSearchParams({ type });
+      if (title) qs.set('title', title);
+      if (password) qs.set('password', password);
+      const r = await remoteRequest('POST', `${NEXTGEN_ORIGIN}/api/deploy?${qs}`, { body: html });
+      if (r.status !== 201) return json(res, 502, { error: 'Publish failed (' + r.status + ')', detail: r.body.slice(0, 200) });
+      let out; try { out = JSON.parse(r.body); } catch { return json(res, 502, { error: 'Bad response from deploy host' }); }
+      await setToken({ id: out.id, url: out.url, updateKey: out.updateKey, hasPassword: !!password });
+      return json(res, 200, { created: true, id: out.id, url: out.url, hasPassword: !!password });
     }
 
     // --- feedback from the side panel --------------------------------------

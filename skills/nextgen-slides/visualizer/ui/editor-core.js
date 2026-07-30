@@ -188,6 +188,20 @@ window.initEditor = function initEditor(adapter) {
   const refreshBtn = $('#refresh');
   if (refreshBtn) refreshBtn.onclick = reloadDeck;   // a menu item; the menu closes itself on click
 
+  // ---- download the deck as a standalone .html file ------------------------
+  const downloadBtn = $('#download');
+  if (downloadBtn) downloadBtn.onclick = async () => {
+    try {
+      const { source, path } = await (await fetch('/__viz/raw')).json();
+      const name = (path || 'deck.html').split(/[\\/]/).pop() || 'deck.html';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([source], { type: 'text/html' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    } catch (e) {}
+  };
+
   // ---- help dialog ---------------------------------------------------------
   const modal = $('#modal');
   $('#help').onclick = () => modal.classList.add('show');
